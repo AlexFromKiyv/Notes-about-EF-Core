@@ -67,7 +67,7 @@ static async Task DoSpatialAsync()
 Теги запитів допомагають співвідносити LINQ-запити в коді зі згенерованими SQL-запитами, записаними в журналах. Ви анотуєте LINQ-запит за допомогою нового методу TagWith():
 
 ```cs
-static async Task QieryWithTagWithAsync()
+static async Task QueryWithTagWithAsync()
 {
     using var context = new SpatialContext();
 
@@ -94,7 +94,7 @@ Person ID: 3, Location: POINT (4 5)
 Але як правило запити ускладнюються.
 
 ```cs
-static async Task QieryWithTagWithAsync()
+static async Task QueryWithTagWithAsync()
 {
     using var context = new SpatialContext();
 
@@ -129,7 +129,6 @@ Person ID: 1, Location: POINT (0 1)
 Person ID: 2, Location: POINT (2 1)
 ```
 Можна викликати TagWith() багато разів для одного й того ж запиту. Теги запиту є кумулятивними. Наприклад, враховуючи такі методи:
-
 ```cs
 static IQueryable<Person> GetNearestPeople(SpatialContext context, Point myLocation)
     => from f in context.People.TagWith("GetNearestPeople")
@@ -138,8 +137,12 @@ static IQueryable<Person> GetNearestPeople(SpatialContext context, Point myLocat
 
 static IQueryable<T> Limit<T>(IQueryable<T> source, int limit) => source.TagWith("Limit").Take(limit);
 ```
+
 Наступний запит:
+
 ```cs
+static async Task QueryWithTagWithAsync()
+{
     using var context = new SpatialContext();
 
     var myLocation = new Point(1, 2);
@@ -149,12 +152,11 @@ static IQueryable<T> Limit<T>(IQueryable<T> source, int limit) => source.TagWith
     Console.WriteLine(query.ToQueryString());
 
     var nearestPeople = await query.ToListAsync();
-   
-
     foreach (var person in nearestPeople)
     {
         Console.WriteLine($"Person ID: {person.Id}, Location: {person.Location}");
     }
+}
 
 ```
 Перекладається як:

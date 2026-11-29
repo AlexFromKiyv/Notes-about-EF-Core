@@ -250,3 +250,45 @@ Stamped for delete: Post 1 Added on: 18.11.2026 15:40:42 Deleted on: 18.11.2026 
 Stamped for update: Blog 1 Added on: 18.11.2026 15:40:42 Modified on: 18.11.2026 15:40:43
 Stamped for insert: Post 3 Added on: 18.11.2026 15:40:43
 ```
+
+## Простіший приклад
+
+Можна просто подивиться всі події
+
+```cs
+public class ApplicationDbContext : DbContext
+{
+    public DbSet<Blog> Blogs { get; set; }
+
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+        SavedChanges += (sender, e) => Console.WriteLine($"SavedChanges: {e.EntitiesSavedCount} entities saved.");
+        SavingChanges += (sender, e) => Console.WriteLine($"SavingChanges: {e.AcceptAllChangesOnSuccess} entities to save.");
+        ChangeTracker.Tracked += (sender, e) => Console.WriteLine($"Tracked: {e.Entry.Entity} is now being tracked. {e.Entry.State}");
+        ChangeTracker.StateChanged += (sender, e) => Console.WriteLine($"StateChanged: {e.Entry.Entity} changed from {e.OldState} to {e.NewState}.");
+
+    }
+}
+```
+```
+Tracked: Blog 1 is now being tracked. Added
+Tracked: Post 1 is now being tracked. Added
+Tracked: Post 2 is now being tracked. Added
+SavingChanges: True entities to save.
+StateChanged: Blog 1 changed from Added to Unchanged.
+StateChanged: Post 1 changed from Added to Unchanged.
+StateChanged: Post 2 changed from Added to Unchanged.
+SavedChanges: 3 entities saved.
+Tracked: Blog 1 is now being tracked. Unchanged
+Tracked: Post 1 is now being tracked. Unchanged
+Tracked: Post 2 is now being tracked. Unchanged
+StateChanged: Post 1 changed from Unchanged to Deleted.
+StateChanged: Blog 1 changed from Unchanged to Modified.
+Tracked: Post 3 is now being tracked. Added
+SavingChanges: True entities to save.
+StateChanged: Post 3 changed from Added to Unchanged.
+StateChanged: Blog 1 changed from Modified to Unchanged.
+StateChanged: Post 1 changed from Deleted to Detached.
+SavedChanges: 3 entities saved.
+```
