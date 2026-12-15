@@ -82,11 +82,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseService;
 
-public class BlogRepo
+public class BloggingController
 {
     public ApplicationDbContext context { get; }
 
-    public BlogRepo(ApplicationDbContext context)
+    public BloggingController(ApplicationDbContext context)
     {
         this.context = context;
     }
@@ -96,6 +96,7 @@ public class BlogRepo
         return await context.Blogs.FirstOrDefaultAsync(b => b.Name == name);
     }
 }
+
 ```
 
 
