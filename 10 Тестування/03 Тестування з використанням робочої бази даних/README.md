@@ -2,11 +2,9 @@
 
 На цій сторінці ми розглядаємо методи написання автоматизованих тестів, які взаємодіють із тією ж системою баз даних, що використовується в робочому середовищі (продакшені). Існують альтернативні підходи до тестування, за яких робоча система баз даних замінюється тестовими дублерами; докладнішу інформацію див. на сторінці огляду тестування. Зауважте, що тестування з використанням бази даних, відмінної від тієї, що застосовується в робочому середовищі (наприклад, SQLite), тут не розглядається, оскільки така база даних слугує «тестовим дублером»; цей підхід описано в розділі «Тестування без використання робочої системи баз даних». Головна складність під час тестування з використанням реальної бази даних полягає в забезпеченні належної ізоляції тестів, щоб вони не заважали одне одному — незалежно від того, виконуються вони паралельно чи послідовно.
 
-```
-Підказка
-
-На цій сторінці представлено методи, характерні для xUnit, проте схожі підходи існують і в інших фреймворках для тестування, зокрема в NUnit.
-```
+>Підказка
+>
+>На цій сторінці представлено методи, характерні для xUnit, проте схожі підходи існують і в інших фреймворках для тестування, зокрема в NUnit.
 
 ## Налаштування системи баз даних
 
@@ -28,22 +26,22 @@
 
 ```
 dotnet new sln
-dotnet new classlib -o DatabaseService
-dotnet new xunit -o DatabaseService.Tests
+dotnet new classlib -o Blogging.Data
+dotnet new xunit -o Blogging.Data.Tests
 ```
 Додамо проекти до рішення
 
 ```
-dotnet sln add ./DatabaseService/DatabaseService.csproj
-dotnet sln add ./DatabaseService.Tests/DatabaseService.Tests.csproj
+dotnet sln add ./Blogging.Data/Blogging.Data.csproj
+dotnet sln add ./Blogging.Data.Tests/Blogging.Data.Tests.csproj
 ```
 Додамо посилання.
 
 ``` 
-dotnet add ./DatabaseService.Tests/DatabaseService.Tests.csproj reference ./DatabaseService/DatabaseService.csproj
+dotnet add ./Blogging.Data.Tests/Blogging.Data.Tests.csproj reference ./Blogging.Data/Blogging.Data.csproj
 ```
 
-Перейдемо до папки проекту DatabaseService та додамо пакети
+Перейдемо до папки проекту Blogging.Data та додамо пакети
 
 ```
 dotnet add package Microsoft.EntityFrameworkCore -v 9.0.19
@@ -51,11 +49,9 @@ dotnet add package Microsoft.EntityFrameworkCore.SqlServer -v 9.0.19
 ```
 Відкриемо рішення в VisualStudio.
 
-Додамо класи в проект DatabaseService.
+Додамо класи в проект Blogging.Data.
 
 ```cs
-namespace DatabaseService;
-
 public class Blog
 {
     public int BlogId { get; set; }
@@ -64,10 +60,6 @@ public class Blog
 }
 ```
 ```cs
-using Microsoft.EntityFrameworkCore;
-
-namespace DatabaseService;
-
 public class ApplicationDbContext : DbContext
 {
     public DbSet<Blog> Blogs { get; set; }
@@ -80,10 +72,6 @@ public class ApplicationDbContext : DbContext
 Додамо клас
 
 ```cs
-using Microsoft.EntityFrameworkCore;
-
-namespace DatabaseService;
-
 public class BloggingController
 {
     public ApplicationDbContext context { get; }
@@ -98,7 +86,6 @@ public class BloggingController
         return await context.Blogs.FirstOrDefaultAsync(b => b.Name == name);
     }
 }
-
 ```
 
 
@@ -110,10 +97,6 @@ public class BloggingController
 У Xunit це можна реалізувати за допомогою фікстури класу (class fixture), яка представляє базу даних і є спільною для кількох запусків тестів. Додамо до тестового проекту:
 
 ```cs
-using Microsoft.EntityFrameworkCore;
-
-namespace DatabaseService.Tests;
-
 public class TestDatabaseFixture
 {
     private const string ConnectionString = @"Server=(localdb)\mssqllocaldb;Database=MyDB;Trusted_Connection=True;ConnectRetryCount=0";
@@ -155,10 +138,10 @@ public class TestDatabaseFixture
 Щоб використати фікстуру в тестовому класі, достатньо реалізувати інтерфейс IClassFixture для вашого типу фікстури, і xUnit впровадить її у ваш конструктор:
 
 ```cs
-public class DatabaseConectionTests : IClassFixture<TestDatabaseFixture>
+public class DatabaseConectionTest : IClassFixture<TestDatabaseFixture>
 {
     public TestDatabaseFixture Fixture { get; }
-    public DatabaseConectionTests(TestDatabaseFixture fixture)
+    public DatabaseConectionTest(TestDatabaseFixture fixture)
     {
         Fixture = fixture;
     }
@@ -181,13 +164,11 @@ public class DatabaseConectionTests : IClassFixture<TestDatabaseFixture>
 Аналогічно створимо тест для тестування роботи контекту.
 
 ```cs
-namespace DatabaseService.Tests;
-
-public class BloggingControllerTests : IClassFixture<TestDatabaseFixture>
+public class BloggingControllerTest : IClassFixture<TestDatabaseFixture>
 {
     public TestDatabaseFixture Fixture { get; }
 
-    public BloggingControllerTests(TestDatabaseFixture fixture)
+    public BloggingControllerTest(TestDatabaseFixture fixture)
     {
         Fixture = fixture;
     }
@@ -204,7 +185,6 @@ public class BloggingControllerTests : IClassFixture<TestDatabaseFixture>
         Assert.NotNull(blog);
         Assert.Equal("Blog2", blog.Name);
     }
-
 }
 ```
 Насамкінець, ви, можливо, помітили використання механізму блокування в наведеній вище логіці створення фікстури. Якщо фікстура використовується лише в одному тестовому класі, xUnit гарантує, що вона буде ініціалізована рівно один раз. Проте часто виникає потреба використовувати одну й ту саму фікстуру бази даних у кількох тестових класах. Хоча xUnit пропонує механізм «фікстур колекцій» (collection fixtures), він унеможливлює паралельне виконання тестових класів, що негативно впливає на швидкість їхнього проходження. Щоб безпечно реалізувати це за допомогою фікстури класу (class fixture) в xUnit, ми використовуємо механізм блокування під час створення та наповнення бази даних, а також застосовуємо статичний прапорець, аби гарантувати, що ці дії ніколи не виконуватимуться двічі.
@@ -302,10 +282,6 @@ public class BloggingControllerTests : IClassFixture<TestDatabaseFixture>
 Припустімо, що з певних причин метод вимагає використання транзакції з рівнем ізоляції serializable (хоча зазвичай це не так). Як наслідок, ми не можемо використовувати транзакцію для забезпечення ізоляції тестів. Оскільки тест фактично вноситиме зміни до бази даних, ми визначимо ще одну фікстуру з власною, окремою базою даних — щоб гарантувати, що ми не завадимо іншим тестам, наведеним вище:
 
 ```cs
-using Microsoft.EntityFrameworkCore;
-
-namespace DatabaseService.Tests;
-
 public class TransactionalTestDatabaseFixture
 {
     private const string ConnectionString = @"Server=(localdb)\mssqllocaldb;Database=TransactionalMyDB;Trusted_Connection=True;ConnectRetryCount=0";
@@ -353,8 +329,6 @@ public class TransactionalTestsCollection : ICollectionFixture<TransactionalTest
 Тепер ми посилаємося на колекцію тестів у нашому класі test та приймаємо фікстуру в конструкторі, як і раніше:
 
 ```cs
-namespace DatabaseService.Tests;
-
 [Collection("TransactionalTests")]
 public class TransactionalBloggingControllerTest : IDisposable
 {
@@ -381,11 +355,9 @@ public class TransactionalBloggingControllerTest : IDisposable
 ```
 Зауважте: оскільки xUnit створює екземпляр фікстури колекції (collection fixture) лише один раз, нам не потрібно використовувати механізми блокування під час створення та наповнення бази даних, як ми це робили вище.
 
-```
-    Порада
-
-    Якщо у вас є кілька тестових класів із тестами, які змінюють базу даних, ви все одно можете запускати їх паралельно, використовуючи різні фікстури — кожна з яких посилається на власну базу даних. Створення та використання багатьох тестових баз даних не становить проблеми; це варто робити щоразу, коли це доречно.
-```
+>    Порада
+>
+>    Якщо у вас є кілька тестових класів із тестами, які змінюють базу даних, ви все одно можете запускати їх паралельно, використовуючи різні фікстури — кожна з яких посилається на власну базу даних. Створення та використання багатьох тестових баз даних не становить проблеми; це варто робити щоразу, коли це доречно.
 
 ```cs
 
@@ -394,7 +366,7 @@ public class TransactionalBloggingControllerTest : IDisposable
     {
         using (var context = Fixture.CreateContext())
         {
-            var controller = new BlogRepo(context);
+            var controller = new BloggingController(context);
             await controller.UpdateBlogUrlByName("Blog2", "http://blog2_updated.com");
         }
 
